@@ -124,6 +124,38 @@ var doc = tree.Root.GetDocumentationComment();
 Console.WriteLine(doc?.Summary); // Computes net margin percentage safely.
 ```
 
+## Offline DAX formatter (`Semanticus.Dax.Formatting` + `daxfmt`)
+
+Format DAX expressions, queries, UDFs, and visual calculations completely offline with zero cloud API calls, 100% comment preservation, and sub-millisecond speed.
+
+```bash
+dotnet add package Semanticus.Dax.Formatting
+```
+
+```csharp
+using Semanticus.Dax.Formatting;
+
+const string messy = "var x=SUM('Sales'[Amount]) return CALCULATE(x,'Date'[Year]=2026,'Product'[Active]=TRUE())";
+
+// Modern Power BI / Fabric DAX Query View style (default)
+string formatted = DaxFormatter.Format(messy);
+
+// Classic SQLBI DAX Formatter style
+string sqlbi = DaxFormatter.Format(messy, DaxFormatOptions.Sqlbi);
+
+// Minimal TextChange patch + diagnostics for editor and AI-agent integration
+DaxFormatResult result = DaxFormatter.FormatWithResult(messy);
+```
+
+Build the standalone Native AOT `daxfmt` CLI (single ~1.8 MB native binary, no .NET runtime needed, ~16,000 formats/sec):
+
+```bash
+dotnet publish tools/daxfmt/Semanticus.DaxFmt.csproj -c Release -r linux-x64 -p:PublishAot=true -o dist/daxfmt
+echo "VAR x=SUM('Sales'[Amount]) RETURN DIVIDE(x,100,0)" | ./dist/daxfmt/daxfmt
+./dist/daxfmt/daxfmt --check queries/          # CI check (exits 1 if any .dax file needs formatting)
+./dist/daxfmt/daxfmt --write --style sqlbi queries/
+```
+
 ## Call from Python or Fabric Spark via Native AOT
 
 Compile the standalone sample in [samples/NativeAotFfi](samples/NativeAotFfi/README.md) into a native shared library (`.so`, `.dylib`, or `.dll`) and call it from Python with `ctypes` and no .NET runtime required:

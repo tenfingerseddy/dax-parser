@@ -40,10 +40,15 @@ DOTNET10="$(resolve_dotnet10)"
 DOTNET10_DIR="$(dirname "$DOTNET10")"
 DOTNET8="$(resolve_dotnet8 || true)"
 
-# 1. Zero-dependency check on the core library csproj.
+# 1. Zero-dependency checks on core and formatting library csproj files.
 CSPROJ="src/Semanticus.Dax/Semanticus.Dax.csproj"
+FMT_CSPROJ="src/Semanticus.Dax.Formatting/Semanticus.Dax.Formatting.csproj"
 if grep -qE '<(PackageReference|ProjectReference)\b' "$CSPROJ"; then
   echo "eval: FAIL - $CSPROJ must have zero PackageReference and zero ProjectReference entries" >&2
+  exit 1
+fi
+if grep -qE '<PackageReference\b' "$FMT_CSPROJ"; then
+  echo "eval: FAIL - $FMT_CSPROJ must have zero external PackageReference entries" >&2
   exit 1
 fi
 ZERO_DEPS=true
@@ -52,9 +57,11 @@ ZERO_DEPS=true
 BUILD_LOG="$(mktemp)"
 TEST10_LOG="$(mktemp)"
 TEST8_LOG="$(mktemp)"
+FMT_TEST10_LOG="$(mktemp)"
+FMT_TEST8_LOG="$(mktemp)"
 QS_LOG="$(mktemp)"
 PACK_DIR="$(mktemp -d)"
-trap 'rm -rf "$BUILD_LOG" "$TEST10_LOG" "$TEST8_LOG" "$QS_LOG" "$PACK_DIR"' EXIT
+trap 'rm -rf "$BUILD_LOG" "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$QS_LOG" "$PACK_DIR"' EXIT
 
 if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   "$DOTNET10" build DaxParser.sln -c Release --nologo -m:1 >"$BUILD_LOG" 2>&1; then
@@ -69,12 +76,18 @@ if [ "$WARNINGS" -ne 0 ]; then
   exit 1
 fi
 
-# 3. Full conformance, fuzz, deep-formula, and test-hygiene suite (net10.0 + net8.0 when available).
+# 3. Full conformance, formatting, fuzz, deep-formula, and test-hygiene suites (net10.0 + net8.0 when available).
 TEST_T0="$(python3 -c 'import time; print(time.monotonic())')"
 if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   "$DOTNET10" test tests/Semanticus.Dax.Tests/Semanticus.Dax.Tests.csproj -f net10.0 -c Release --no-build --nologo --verbosity minimal >"$TEST10_LOG" 2>&1; then
   cat "$TEST10_LOG" >&2
   echo "eval: FAIL - net10.0 test suite failed" >&2
+  exit 1
+fi
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" test tests/Semanticus.Dax.Formatting.Tests/Semanticus.Dax.Formatting.Tests.csproj -f net10.0 -c Release --no-build --nologo --verbosity minimal >"$FMT_TEST10_LOG" 2>&1; then
+  cat "$FMT_TEST10_LOG" >&2
+  echo "eval: FAIL - net10.0 formatting test suite failed" >&2
   exit 1
 fi
 
@@ -87,39 +100,68 @@ if [ -n "$DOTNET8" ]; then
     echo "eval: FAIL - net8.0 test suite failed" >&2
     exit 1
   fi
+  if ! DOTNET_ROOT="$DOTNET8_DIR" PATH="$DOTNET8_DIR:$PATH" \
+    "$DOTNET8" test tests/Semanticus.Dax.Formatting.Tests/Semanticus.Dax.Formatting.Tests.csproj -f net8.0 -c Release --no-build --nologo --verbosity minimal >"$FMT_TEST8_LOG" 2>&1; then
+    cat "$FMT_TEST8_LOG" >&2
+    echo "eval: FAIL - net8.0 formatting test suite failed" >&2
+    exit 1
+  fi
   NET8_TESTED=true
 fi
 TEST_T1="$(python3 -c 'import time; print(time.monotonic())')"
 TEST_S="$(python3 -c "print(round($TEST_T1 - $TEST_T0, 2))")"
 
-# 4. Verify multi-target NuGet pack (net8.0 + net10.0, MIT, zero dependencies).
+# 4. Verify multi-target NuGet packs (net8.0 + net10.0, MIT, zero external dependencies).
 if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   "$DOTNET10" pack "$CSPROJ" -c Release --no-build -o "$PACK_DIR" --nologo >/dev/null 2>&1; then
-  echo "eval: FAIL - dotnet pack failed" >&2
+  echo "eval: FAIL - dotnet pack failed for $CSPROJ" >&2
+  exit 1
+fi
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" pack "$FMT_CSPROJ" -c Release --no-build -o "$PACK_DIR" --nologo >/dev/null 2>&1; then
+  echo "eval: FAIL - dotnet pack failed for $FMT_CSPROJ" >&2
   exit 1
 fi
 python3 - "$PACK_DIR" <<'PY'
-import glob, sys, zipfile
-pkgs = glob.glob(sys.argv[1] + "/*.nupkg")
-assert len(pkgs) == 1, f"expected 1 nupkg, got {pkgs}"
-with zipfile.ZipFile(pkgs[0]) as z:
+import glob, os, sys, zipfile
+pack_dir = sys.argv[1]
+core_pkgs = [p for p in glob.glob(pack_dir + "/Semanticus.Dax.[0-9]*.nupkg")]
+fmt_pkgs = [p for p in glob.glob(pack_dir + "/Semanticus.Dax.Formatting.[0-9]*.nupkg")]
+assert len(core_pkgs) == 1, f"expected 1 core nupkg, got {core_pkgs}"
+assert len(fmt_pkgs) == 1, f"expected 1 formatting nupkg, got {fmt_pkgs}"
+
+with zipfile.ZipFile(core_pkgs[0]) as z:
     names = set(z.namelist())
-    assert "README.md" in names, "missing README.md in nupkg"
+    assert "README.md" in names, "missing README.md in core nupkg"
     assert "lib/net8.0/Semanticus.Dax.dll" in names, "missing lib/net8.0/Semanticus.Dax.dll"
     assert "lib/net8.0/Semanticus.Dax.xml" in names, "missing lib/net8.0/Semanticus.Dax.xml"
     assert "lib/net10.0/Semanticus.Dax.dll" in names, "missing lib/net10.0/Semanticus.Dax.dll"
     assert "lib/net10.0/Semanticus.Dax.xml" in names, "missing lib/net10.0/Semanticus.Dax.xml"
     nuspec = [n for n in names if n.endswith(".nuspec")][0]
     xml = z.read(nuspec).decode("utf-8")
-    assert '<license type="expression">MIT</license>' in xml, "missing MIT license in nuspec"
-    assert "<dependency " not in xml, "unexpected dependency in nuspec"
+    assert '<license type="expression">MIT</license>' in xml, "missing MIT license in core nuspec"
+    assert "<dependency " not in xml, "unexpected dependency in core nuspec"
 
-snupkgs = glob.glob(sys.argv[1] + "/*.snupkg")
-assert len(snupkgs) == 1, f"expected 1 snupkg, got {snupkgs}"
-with zipfile.ZipFile(snupkgs[0]) as z:
-    snames = set(z.namelist())
-    assert "lib/net8.0/Semanticus.Dax.pdb" in snames, "missing lib/net8.0/Semanticus.Dax.pdb in snupkg"
-    assert "lib/net10.0/Semanticus.Dax.pdb" in snames, "missing lib/net10.0/Semanticus.Dax.pdb in snupkg"
+with zipfile.ZipFile(fmt_pkgs[0]) as z:
+    names = set(z.namelist())
+    assert "README.md" in names, "missing README.md in formatting nupkg"
+    assert "lib/net8.0/Semanticus.Dax.Formatting.dll" in names, "missing lib/net8.0/Semanticus.Dax.Formatting.dll"
+    assert "lib/net8.0/Semanticus.Dax.Formatting.xml" in names, "missing lib/net8.0/Semanticus.Dax.Formatting.xml"
+    assert "lib/net10.0/Semanticus.Dax.Formatting.dll" in names, "missing lib/net10.0/Semanticus.Dax.Formatting.dll"
+    assert "lib/net10.0/Semanticus.Dax.Formatting.xml" in names, "missing lib/net10.0/Semanticus.Dax.Formatting.xml"
+    nuspec = [n for n in names if n.endswith(".nuspec")][0]
+    xml = z.read(nuspec).decode("utf-8")
+    assert '<license type="expression">MIT</license>' in xml, "missing MIT license in formatting nuspec"
+    deps = [line for line in xml.splitlines() if "<dependency " in line]
+    assert deps and all('id="Semanticus.Dax"' in d for d in deps), f"unexpected formatting dependencies: {deps}"
+
+for prefix, dll in [("Semanticus.Dax.", "Semanticus.Dax.pdb"), ("Semanticus.Dax.Formatting.", "Semanticus.Dax.Formatting.pdb")]:
+    snupkgs = [p for p in glob.glob(pack_dir + f"/{prefix}[0-9]*.snupkg")]
+    assert len(snupkgs) == 1, f"expected 1 snupkg for {prefix}, got {snupkgs}"
+    with zipfile.ZipFile(snupkgs[0]) as z:
+        snames = set(z.namelist())
+        assert f"lib/net8.0/{dll}" in snames, f"missing lib/net8.0/{dll}"
+        assert f"lib/net10.0/{dll}" in snames, f"missing lib/net10.0/{dll}"
 PY
 
 # 5. 2-minute fresh-start quickstart smoke check.
@@ -138,19 +180,21 @@ if ! grep -q 'Lossless round-trip: True' "$QS_LOG"; then
   exit 1
 fi
 
-# 6. Round-trip + throughput micro-benchmark (12,000 real DAX parses).
+# 6. Round-trip + throughput micro-benchmarks (12,000 parses + 6,000 offline formats).
 BENCH_JSON="$(DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   "$DOTNET10" run --project samples/Quickstart/Quickstart.csproj -c Release --no-build -- --bench)"
+FMT_BENCH_JSON="$(DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" run --project tools/daxfmt/Semanticus.DaxFmt.csproj -c Release --no-build -- --bench)"
 
-# 7. Simplicity metrics (source file count and LOC, excluding build outputs).
+# 7. Simplicity metrics (core parser source file count and LOC, excluding build outputs).
 SRC_FILES="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' | wc -l | tr -d ' ')"
 SRC_LOC="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' -exec cat {} + | wc -l | tr -d ' ')"
 
 # Emit concise JSON summary.
-python3 - "$TEST10_LOG" "$TEST8_LOG" "$NET8_TESTED" "$BENCH_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
+python3 - "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$NET8_TESTED" "$BENCH_JSON" "$FMT_BENCH_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
 import json, re, sys
 
-test10_path, test8_path, net8_tested, bench_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
+test10_path, test8_path, fmt10_path, fmt8_path, net8_tested, bench_raw, fmt_bench_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
 
 def parse_counts(path):
     text = open(path, "r", encoding="utf-8", errors="replace").read()
@@ -162,14 +206,16 @@ def parse_counts(path):
     return tuple(int(m.group(i)) for i in range(1, 5))
 
 f10, p10, s10, _ = parse_counts(test10_path)
-failed, passed, skipped = f10, p10, s10
+ff10, fp10, fs10, _ = parse_counts(fmt10_path)
+failed, passed, skipped = f10 + ff10, p10 + fp10, s10 + fs10
 targets = ["net10.0"]
 
 if net8_tested == "true":
     f8, p8, s8, _ = parse_counts(test8_path)
-    failed += f8
-    passed += p8
-    skipped += s8
+    ff8, fp8, fs8, _ = parse_counts(fmt8_path)
+    failed += f8 + ff8
+    passed += p8 + fp8
+    skipped += s8 + fs8
     targets = ["net8.0", "net10.0"]
 
 if failed != 0 or passed == 0:
@@ -179,6 +225,11 @@ if failed != 0 or passed == 0:
 bench = json.loads(bench_raw)
 if not bench.get("roundtrip_ok"):
     sys.stderr.write("eval: FAIL - benchmark roundtrip_ok is false\n")
+    sys.exit(1)
+
+fmt_bench = json.loads(fmt_bench_raw)
+if not fmt_bench.get("idempotent_ok"):
+    sys.stderr.write("eval: FAIL - formatter benchmark idempotent_ok is false\n")
     sys.exit(1)
 
 summary = {
@@ -196,6 +247,8 @@ summary = {
     "alloc_bytes_per_parse": int(bench["alloc_bytes_per_parse"]),
     "walks_per_sec": int(bench["walks_per_sec"]),
     "walk_alloc_bytes_per_tree": int(bench["walk_alloc_bytes_per_tree"]),
+    "formats_per_sec": int(fmt_bench["formats_per_sec"]),
+    "alloc_bytes_per_format": int(fmt_bench["alloc_bytes_per_format"]),
     "quickstart_s": float(qs_s),
     "test_s": float(test_s),
     "src_files": int(src_files),

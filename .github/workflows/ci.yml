@@ -41,3 +41,9 @@ jobs:
           dotnet publish samples/NativeAotFfi/NativeAotFfi.csproj -c Release -r linux-x64 \
             -warnaserror -o "$RUNNER_TEMP/native-ffi"
           python3 samples/NativeAotFfi/example.py "$RUNNER_TEMP/native-ffi/SemanticusDaxFfi.so"
+      - name: Build and verify Native AOT daxfmt CLI
+        run: |
+          dotnet publish tools/daxfmt/Semanticus.DaxFmt.csproj -c Release -r linux-x64 \
+            -p:PublishAot=true -warnaserror -o "$RUNNER_TEMP/daxfmt"
+          echo "VAR x=SUM('Sales'[Amount]) RETURN DIVIDE(x,100,0)" | "$RUNNER_TEMP/daxfmt/daxfmt"
+          "$RUNNER_TEMP/daxfmt/daxfmt" --bench
