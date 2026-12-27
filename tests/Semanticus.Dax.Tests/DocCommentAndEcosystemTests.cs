@@ -290,6 +290,7 @@ public sealed class DocCommentAndEcosystemTests
     [InlineData("EVALUATE FILTER(INFO.VIEW.TABLES(), [IsHidden] = FALSE())")]
     [InlineData("EVALUATE SELECTCOLUMNS(INFO.VIEW.COLUMNS(), \"Table\", [Table], \"Column\", [Name]) ORDER BY [Table] ASC")]
     [InlineData("EVALUATE INFO.VIEW.RELATIONSHIPS()")]
+    [InlineData("EVALUATE INFO.USERDEFINEDFUNCTIONS()")]
     public void Info_view_dmv_queries_parse_cleanly_with_lossless_roundtrip(string source)
     {
         var tree = DaxSyntaxTree.ParseQuery(source);
@@ -297,6 +298,18 @@ public sealed class DocCommentAndEcosystemTests
         Assert.Equal(source, tree.Root.ToFullString());
         var root = tree.GetQueryRoot();
         Assert.Single(root.Statements);
-        Assert.Contains(root.GetFunctionCalls(), c => c.FunctionName.StartsWith("INFO.VIEW.", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(root.GetFunctionCalls(), c => c.FunctionName.StartsWith("INFO.", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("(cal : CALENDARREF, col : COLUMNREF, m : MEASUREREF, tbl : TABLEREF, anyRef : ANYREF) => CALCULATE(m, TABLEOF(col))")]
+    [InlineData("(needle : STRING VAL, hay : STRING VAL) => IF(TEXTCONTAINS(hay, needle), TEXTSIMILARITY(hay, needle), 0)")]
+    [InlineData("(cal : CALENDARREF) => TOTALWTD([Sales], cal) + CALCULATE([Sales], PREVIOUSWEEK(cal))")]
+    public void Fabric_ga_udf_ref_hints_and_modern_functions_parse_cleanly(string source)
+    {
+        var tree = DaxSyntaxTree.ParseUdfBody(source);
+        Assert.Empty(tree.GetDiagnostics());
+        Assert.Equal(source, tree.Root.ToFullString());
+        Assert.IsType<UdfBodyCompilationUnitSyntax>(tree.Root);
     }
 }

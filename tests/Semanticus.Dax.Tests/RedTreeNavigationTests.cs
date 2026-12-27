@@ -536,5 +536,13 @@ public sealed class RedTreeNavigationTests
         Assert.Null(bareQuery.DefineSection);
         Assert.Null(bareQuery.VisualShape);
         Assert.Same(bareQuery.Statements[0], bareQuery.ChildNodes().Single());
+
+        // VariationExpressionSyntax caches both Column and Variation inline.
+        var variationTree = DaxSyntaxTree.ParseExpression("'Fact'[EstimatedCloseDate].[Date]");
+        var variation = Assert.IsType<VariationExpressionSyntax>(variationTree.GetExpressionRoot().Expression);
+        var variationChildren = variation.ChildNodes().ToArray();
+        Assert.Equal(2, variationChildren.Length);
+        Assert.Same(variation.Column, variationChildren[0]);
+        Assert.Same(variation.Variation, variationChildren[1]);
     }
 }
