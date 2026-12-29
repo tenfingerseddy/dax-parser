@@ -61,6 +61,11 @@ jobs:
             -p:ContinuousIntegrationBuild=true \
             -o "$RUNNER_TEMP/nuget-out" \
             --nologo
+          dotnet pack src/Semanticus.Dax.Analysis/Semanticus.Dax.Analysis.csproj \
+            -c Release \
+            -p:ContinuousIntegrationBuild=true \
+            -o "$RUNNER_TEMP/nuget-out" \
+            --nologo
           ls -la "$RUNNER_TEMP/nuget-out"
 
       - name: NuGet Login (OIDC Trusted Publishing)

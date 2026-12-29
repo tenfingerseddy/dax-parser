@@ -16,6 +16,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Semanticus.Dax.Formatting.T
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Semanticus.DaxFmt", "tools\daxfmt\Semanticus.DaxFmt.csproj", "{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A107}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Semanticus.Dax.Analysis", "src\Semanticus.Dax.Analysis\Semanticus.Dax.Analysis.csproj", "{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A108}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Semanticus.Dax.Analysis.Tests", "tests\Semanticus.Dax.Analysis.Tests\Semanticus.Dax.Analysis.Tests.csproj", "{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A109}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -50,5 +54,13 @@ Global
 		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A107}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A107}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A107}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A108}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A108}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A108}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A108}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A109}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A109}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A109}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B4F43F9B-6D2F-4E9C-8B84-3A32C7D1A109}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

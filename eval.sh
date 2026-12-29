@@ -40,15 +40,20 @@ DOTNET10="$(resolve_dotnet10)"
 DOTNET10_DIR="$(dirname "$DOTNET10")"
 DOTNET8="$(resolve_dotnet8 || true)"
 
-# 1. Zero-dependency checks on core and formatting library csproj files.
+# 1. Zero-dependency checks on core, formatting, and analysis library csproj files.
 CSPROJ="src/Semanticus.Dax/Semanticus.Dax.csproj"
 FMT_CSPROJ="src/Semanticus.Dax.Formatting/Semanticus.Dax.Formatting.csproj"
+ANA_CSPROJ="src/Semanticus.Dax.Analysis/Semanticus.Dax.Analysis.csproj"
 if grep -qE '<(PackageReference|ProjectReference)\b' "$CSPROJ"; then
   echo "eval: FAIL - $CSPROJ must have zero PackageReference and zero ProjectReference entries" >&2
   exit 1
 fi
 if grep -qE '<PackageReference\b' "$FMT_CSPROJ"; then
   echo "eval: FAIL - $FMT_CSPROJ must have zero external PackageReference entries" >&2
+  exit 1
+fi
+if grep -qE '<PackageReference\b' "$ANA_CSPROJ"; then
+  echo "eval: FAIL - $ANA_CSPROJ must have zero external PackageReference entries" >&2
   exit 1
 fi
 ZERO_DEPS=true
@@ -59,9 +64,11 @@ TEST10_LOG="$(mktemp)"
 TEST8_LOG="$(mktemp)"
 FMT_TEST10_LOG="$(mktemp)"
 FMT_TEST8_LOG="$(mktemp)"
+ANA_TEST10_LOG="$(mktemp)"
+ANA_TEST8_LOG="$(mktemp)"
 QS_LOG="$(mktemp)"
 PACK_DIR="$(mktemp -d)"
-trap 'rm -rf "$BUILD_LOG" "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$QS_LOG" "$PACK_DIR"' EXIT
+trap 'rm -rf "$BUILD_LOG" "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$ANA_TEST10_LOG" "$ANA_TEST8_LOG" "$QS_LOG" "$PACK_DIR"' EXIT
 
 if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   "$DOTNET10" build DaxParser.sln -c Release --nologo -m:1 >"$BUILD_LOG" 2>&1; then
@@ -90,6 +97,12 @@ if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   echo "eval: FAIL - net10.0 formatting test suite failed" >&2
   exit 1
 fi
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" test tests/Semanticus.Dax.Analysis.Tests/Semanticus.Dax.Analysis.Tests.csproj -f net10.0 -c Release --no-build --nologo --verbosity minimal >"$ANA_TEST10_LOG" 2>&1; then
+  cat "$ANA_TEST10_LOG" >&2
+  echo "eval: FAIL - net10.0 analysis test suite failed" >&2
+  exit 1
+fi
 
 NET8_TESTED=false
 if [ -n "$DOTNET8" ]; then
@@ -104,6 +117,12 @@ if [ -n "$DOTNET8" ]; then
     "$DOTNET8" test tests/Semanticus.Dax.Formatting.Tests/Semanticus.Dax.Formatting.Tests.csproj -f net8.0 -c Release --no-build --nologo --verbosity minimal >"$FMT_TEST8_LOG" 2>&1; then
     cat "$FMT_TEST8_LOG" >&2
     echo "eval: FAIL - net8.0 formatting test suite failed" >&2
+    exit 1
+  fi
+  if ! DOTNET_ROOT="$DOTNET8_DIR" PATH="$DOTNET8_DIR:$PATH" \
+    "$DOTNET8" test tests/Semanticus.Dax.Analysis.Tests/Semanticus.Dax.Analysis.Tests.csproj -f net8.0 -c Release --no-build --nologo --verbosity minimal >"$ANA_TEST8_LOG" 2>&1; then
+    cat "$ANA_TEST8_LOG" >&2
+    echo "eval: FAIL - net8.0 analysis test suite failed" >&2
     exit 1
   fi
   NET8_TESTED=true
@@ -122,13 +141,20 @@ if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   echo "eval: FAIL - dotnet pack failed for $FMT_CSPROJ" >&2
   exit 1
 fi
+if ! DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
+  "$DOTNET10" pack "$ANA_CSPROJ" -c Release --no-build -o "$PACK_DIR" --nologo >/dev/null 2>&1; then
+  echo "eval: FAIL - dotnet pack failed for $ANA_CSPROJ" >&2
+  exit 1
+fi
 python3 - "$PACK_DIR" <<'PY'
 import glob, os, sys, zipfile
 pack_dir = sys.argv[1]
 core_pkgs = [p for p in glob.glob(pack_dir + "/Semanticus.Dax.[0-9]*.nupkg")]
 fmt_pkgs = [p for p in glob.glob(pack_dir + "/Semanticus.Dax.Formatting.[0-9]*.nupkg")]
+ana_pkgs = [p for p in glob.glob(pack_dir + "/Semanticus.Dax.Analysis.[0-9]*.nupkg")]
 assert len(core_pkgs) == 1, f"expected 1 core nupkg, got {core_pkgs}"
 assert len(fmt_pkgs) == 1, f"expected 1 formatting nupkg, got {fmt_pkgs}"
+assert len(ana_pkgs) == 1, f"expected 1 analysis nupkg, got {ana_pkgs}"
 
 with zipfile.ZipFile(core_pkgs[0]) as z:
     names = set(z.namelist())
@@ -142,20 +168,25 @@ with zipfile.ZipFile(core_pkgs[0]) as z:
     assert '<license type="expression">MIT</license>' in xml, "missing MIT license in core nuspec"
     assert "<dependency " not in xml, "unexpected dependency in core nuspec"
 
-with zipfile.ZipFile(fmt_pkgs[0]) as z:
-    names = set(z.namelist())
-    assert "README.md" in names, "missing README.md in formatting nupkg"
-    assert "lib/net8.0/Semanticus.Dax.Formatting.dll" in names, "missing lib/net8.0/Semanticus.Dax.Formatting.dll"
-    assert "lib/net8.0/Semanticus.Dax.Formatting.xml" in names, "missing lib/net8.0/Semanticus.Dax.Formatting.xml"
-    assert "lib/net10.0/Semanticus.Dax.Formatting.dll" in names, "missing lib/net10.0/Semanticus.Dax.Formatting.dll"
-    assert "lib/net10.0/Semanticus.Dax.Formatting.xml" in names, "missing lib/net10.0/Semanticus.Dax.Formatting.xml"
-    nuspec = [n for n in names if n.endswith(".nuspec")][0]
-    xml = z.read(nuspec).decode("utf-8")
-    assert '<license type="expression">MIT</license>' in xml, "missing MIT license in formatting nuspec"
-    deps = [line for line in xml.splitlines() if "<dependency " in line]
-    assert deps and all('id="Semanticus.Dax"' in d for d in deps), f"unexpected formatting dependencies: {deps}"
+for pkg, asm in [(fmt_pkgs[0], "Semanticus.Dax.Formatting"), (ana_pkgs[0], "Semanticus.Dax.Analysis")]:
+    with zipfile.ZipFile(pkg) as z:
+        names = set(z.namelist())
+        assert "README.md" in names, f"missing README.md in {asm} nupkg"
+        assert f"lib/net8.0/{asm}.dll" in names, f"missing lib/net8.0/{asm}.dll"
+        assert f"lib/net8.0/{asm}.xml" in names, f"missing lib/net8.0/{asm}.xml"
+        assert f"lib/net10.0/{asm}.dll" in names, f"missing lib/net10.0/{asm}.dll"
+        assert f"lib/net10.0/{asm}.xml" in names, f"missing lib/net10.0/{asm}.xml"
+        nuspec = [n for n in names if n.endswith(".nuspec")][0]
+        xml = z.read(nuspec).decode("utf-8")
+        assert '<license type="expression">MIT</license>' in xml, f"missing MIT license in {asm} nuspec"
+        deps = [line for line in xml.splitlines() if "<dependency " in line]
+        assert deps and all('id="Semanticus.Dax"' in d for d in deps), f"unexpected {asm} dependencies: {deps}"
 
-for prefix, dll in [("Semanticus.Dax.", "Semanticus.Dax.pdb"), ("Semanticus.Dax.Formatting.", "Semanticus.Dax.Formatting.pdb")]:
+for prefix, dll in [
+    ("Semanticus.Dax.", "Semanticus.Dax.pdb"),
+    ("Semanticus.Dax.Formatting.", "Semanticus.Dax.Formatting.pdb"),
+    ("Semanticus.Dax.Analysis.", "Semanticus.Dax.Analysis.pdb"),
+]:
     snupkgs = [p for p in glob.glob(pack_dir + f"/{prefix}[0-9]*.snupkg")]
     assert len(snupkgs) == 1, f"expected 1 snupkg for {prefix}, got {snupkgs}"
     with zipfile.ZipFile(snupkgs[0]) as z:
@@ -191,10 +222,10 @@ SRC_FILES="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -pat
 SRC_LOC="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' -exec cat {} + | wc -l | tr -d ' ')"
 
 # Emit concise JSON summary.
-python3 - "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$NET8_TESTED" "$BENCH_JSON" "$FMT_BENCH_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
+python3 - "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$ANA_TEST10_LOG" "$ANA_TEST8_LOG" "$NET8_TESTED" "$BENCH_JSON" "$FMT_BENCH_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
 import json, re, sys
 
-test10_path, test8_path, fmt10_path, fmt8_path, net8_tested, bench_raw, fmt_bench_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
+test10_path, test8_path, fmt10_path, fmt8_path, ana10_path, ana8_path, net8_tested, bench_raw, fmt_bench_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
 
 def parse_counts(path):
     text = open(path, "r", encoding="utf-8", errors="replace").read()
@@ -207,15 +238,17 @@ def parse_counts(path):
 
 f10, p10, s10, _ = parse_counts(test10_path)
 ff10, fp10, fs10, _ = parse_counts(fmt10_path)
-failed, passed, skipped = f10 + ff10, p10 + fp10, s10 + fs10
+af10, ap10, as10, _ = parse_counts(ana10_path)
+failed, passed, skipped = f10 + ff10 + af10, p10 + fp10 + ap10, s10 + fs10 + as10
 targets = ["net10.0"]
 
 if net8_tested == "true":
     f8, p8, s8, _ = parse_counts(test8_path)
     ff8, fp8, fs8, _ = parse_counts(fmt8_path)
-    failed += f8 + ff8
-    passed += p8 + fp8
-    skipped += s8 + fs8
+    af8, ap8, as8, _ = parse_counts(ana8_path)
+    failed += f8 + ff8 + af8
+    passed += p8 + fp8 + ap8
+    skipped += s8 + fs8 + as8
     targets = ["net8.0", "net10.0"]
 
 if failed != 0 or passed == 0:

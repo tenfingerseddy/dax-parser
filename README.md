@@ -156,6 +156,39 @@ echo "VAR x=SUM('Sales'[Amount]) RETURN DIVIDE(x,100,0)" | ./dist/daxfmt/daxfmt
 ./dist/daxfmt/daxfmt --write --style sqlbi queries/
 ```
 
+## Local scope, verified refactoring, and static linting (`Semanticus.Dax.Analysis`)
+
+Analyze `VAR`/UDF/`DEFINE` scopes, extract local dependency graphs, run comment-preserving safe renames with automatic DAX quoting and post-edit verification, inspect editor caret context, explain diagnostics with underlined snippets, and lint DAX without needing a live semantic model or TOM.
+
+```bash
+dotnet add package Semanticus.Dax.Analysis
+```
+
+```csharp
+using Semanticus.Dax.Analysis;
+using Semanticus.Dax.Syntax;
+
+var tree = DaxSyntaxTree.ParseExpression("VAR x /* outer */ = 1 RETURN (VAR x = 2 RETURN x) + x");
+
+// 1. Lexical scope and unused/shadowed variable detection
+var scope = DaxScopeAnalyzer.Analyze(tree);
+var lintIssues = DaxLintAnalyzer.Analyze(tree, scope);
+
+// 2. Scope-aware, comment-preserving rename (re-parses to confirm zero new syntax errors)
+var rename = DaxRefactorer.RenameLocalSymbol(tree, offset: 4, newName: "outerVal");
+// rename.Verified == true
+// rename.UpdatedText == "VAR outerVal /* outer */ = 1 RETURN (VAR x = 2 RETURN x) + outerVal"
+
+// 3. Safe table/column rename with automatic quoting and variation preservation
+var salesTree = DaxSyntaxTree.ParseExpression("SUM('Sales'[Amount]) + COUNTROWS('Sales')");
+var tableRename = DaxRefactorer.RenameTable(salesTree, "Sales", "Fact O'Brien");
+// tableRename.UpdatedText == "SUM('Fact O''Brien'[Amount]) + COUNTROWS('Fact O''Brien')"
+
+// 4. Editor & AI-agent caret context + underlined diagnostic explanations
+var ctx = DaxEditorContext.AtOffset(tree, offset: 48); // InScopeSymbols, EnclosingCall, ActiveArgumentIndex
+var explanations = DaxDiagnosticExplainer.ExplainAll(DaxSyntaxTree.ParseQuery("DEFINE MEASURE bad = 1 EVALUATE { 1 }"));
+```
+
 ## Call from Python or Fabric Spark via Native AOT
 
 Compile the standalone sample in [samples/NativeAotFfi](samples/NativeAotFfi/README.md) into a native shared library (`.so`, `.dylib`, or `.dll`) and call it from Python with `ctypes` and no .NET runtime required:

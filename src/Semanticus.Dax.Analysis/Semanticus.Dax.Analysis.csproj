@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Zero external NuGet dependencies: references only the core Semanticus.Dax syntax parser.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net10.0</TargetFrameworks>
+    <IsAotCompatible>true</IsAotCompatible>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+    <RootNamespace>Semanticus.Dax.Analysis</RootNamespace>
+    <AssemblyName>Semanticus.Dax.Analysis</AssemblyName>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+
+    <!-- NuGet package metadata -->
+    <PackageId>Semanticus.Dax.Analysis</PackageId>
+    <Version>1.4.0</Version>
+    <Authors>Kane Snyder</Authors>
+    <Copyright>Copyright (c) Kane Snyder</Copyright>
+    <Description>Offline, zero-dependency MIT DAX lexical scope analysis, dependency extraction, comment-preserving safe refactoring, editor caret context, diagnostic explanations, and static linting built on Semanticus.Dax for .NET 8, .NET 10, and Native AOT.</Description>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/tenfingerseddy/dax-parser</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/tenfingerseddy/dax-parser</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReleaseNotes>https://github.com/tenfingerseddy/dax-parser/releases</PackageReleaseNotes>
+    <PackageTags>dax;analysis;refactoring;linter;scope;powerbi;fabric;microsoft-fabric;tmdl;udf;aot;native-aot</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="IsAotCompatible" Value="True"
+                      Condition="'$(TargetFramework)' == 'net8.0' and '$(IsAotCompatible)' == 'true'" />
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Semanticus.Dax\Semanticus.Dax.csproj" />
+  </ItemGroup>
+
+</Project>
