@@ -1,0 +1,86 @@
+{
+  "suiteVersion": "1.0",
+  "category": "names-quoting-and-variations",
+  "description": "Table/column/measure quoting, escaped quotes and brackets, dotted names, contextual TOTAL, and column variation suffixes.",
+  "cases": [
+    {
+      "id": "DAX-02-001",
+      "title": "Single-quoted table with escaped apostrophe and bracketed column with escaped bracket",
+      "sourceKind": "Expression",
+      "source": "SUM('O''Brien Sales'[Gross [Margin]]])",
+      "expectedValid": true,
+      "expectedFunctions": ["SUM"],
+      "expectedQualifiedReferences": ["O'Brien Sales[Gross [Margin]]"]
+    },
+    {
+      "id": "DAX-02-002",
+      "title": "Column variation suffix preserves base column and excludes variation from standalone measures",
+      "sourceKind": "Expression",
+      "source": "TOTALYTD([Sales], 'Fact'[EstimatedCloseDate].[Date])",
+      "expectedValid": true,
+      "expectedFunctions": ["TOTALYTD"],
+      "expectedQualifiedReferences": ["Fact[EstimatedCloseDate]"],
+      "expectedUnqualifiedReferences": ["Sales"],
+      "notes": "From Microsoft FabricTools/pbir-samples Revenue Opportunities model; verified in Power BI Desktop (#9 / PR #10)."
+    },
+    {
+      "id": "DAX-02-003",
+      "title": "Column variation suffix with comments around dot",
+      "sourceKind": "Expression",
+      "source": "SUM('Fact'[OrderDate] /* date hierarchy */ . [Month])",
+      "expectedValid": true,
+      "expectedFunctions": ["SUM"],
+      "expectedQualifiedReferences": ["Fact[OrderDate]"],
+      "expectedUnqualifiedReferences": []
+    },
+    {
+      "id": "DAX-02-004",
+      "title": "Malformed double-dot column variation is rejected",
+      "sourceKind": "Expression",
+      "source": "T[C]..[Date]",
+      "expectedValid": false
+    },
+    {
+      "id": "DAX-02-005",
+      "title": "Chained column variation suffix is rejected",
+      "sourceKind": "Expression",
+      "source": "T[C].[Date].[Month]",
+      "expectedValid": false
+    },
+    {
+      "id": "DAX-02-006",
+      "title": "Variation suffix on unqualified bracketed name is rejected",
+      "sourceKind": "Expression",
+      "source": "[C].[Date]",
+      "expectedValid": false
+    },
+    {
+      "id": "DAX-02-007",
+      "title": "Contextual TOTAL identifier as variable, parameter, and table name",
+      "sourceKind": "Expression",
+      "source": "VAR Total = SUM(Total[Amount]) RETURN Total * 2",
+      "expectedValid": true,
+      "expectedFunctions": ["SUM"],
+      "expectedQualifiedReferences": ["Total[Amount]"],
+      "expectedDeclaredVariables": ["Total"],
+      "notes": "Verified against Analysis Services engine (@savoy9 PR #6)."
+    },
+    {
+      "id": "DAX-02-008",
+      "title": "Dotted function call name for UDF namespace",
+      "sourceKind": "Expression",
+      "source": "Finance.Margin.SafeDivide([Net Sales], [Gross Sales])",
+      "expectedValid": true,
+      "expectedFunctions": ["Finance.Margin.SafeDivide"],
+      "expectedUnqualifiedReferences": ["Net Sales", "Gross Sales"]
+    },
+    {
+      "id": "DAX-02-009",
+      "title": "Dotted table qualifier is rejected",
+      "sourceKind": "Expression",
+      "source": "A.B[Col]",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1042"]
+    }
+  ]
+}

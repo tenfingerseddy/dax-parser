@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/tenfingerseddy/dax-parser/conformance/schema.json",
+  "title": "Open DAX Conformance Fixture Suite",
+  "type": "object",
+  "required": ["suiteVersion", "category", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "suiteVersion": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "category": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": "string"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "sourceKind", "source", "expectedValid"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^DAX-[0-9]{2}-[0-9]{3}$"
+          },
+          "title": {
+            "type": "string"
+          },
+          "sourceKind": {
+            "type": "string",
+            "enum": ["Expression", "Query", "UdfBody", "VisualCalculation", "FormulaDefinition"]
+          },
+          "source": {
+            "type": "string"
+          },
+          "allowLeadingEquals": {
+            "type": "boolean"
+          },
+          "expectedValid": {
+            "type": "boolean"
+          },
+          "expectedDiagnosticCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedRootKind": {
+            "type": "string"
+          },
+          "expectedQualifiedReferences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedUnqualifiedReferences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedFunctions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedDeclaredVariables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedUnusedVariables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expectedShadowedSymbols": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "renameCheck": {
+            "type": "object",
+            "required": ["kind", "expectedUpdatedText"],
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": ["LocalSymbol", "Table", "QualifiedObject", "UnqualifiedReference"]
+              },
+              "offset": { "type": "integer", "minimum": 0 },
+              "tableName": { "type": "string" },
+              "oldName": { "type": "string" },
+              "newName": { "type": "string" },
+              "expectedVerified": { "type": "boolean" },
+              "expectedUpdatedText": { "type": "string" }
+            }
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

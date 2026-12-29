@@ -1,0 +1,77 @@
+{
+  "suiteVersion": "1.0",
+  "category": "queries-and-visual-shape",
+  "description": "Full DAX query grammar: DEFINE declarations, annotations, target name validation, WITH VISUAL SHAPE, EVALUATE, ORDER BY, START AT, and INFO.VIEW DMVs.",
+  "cases": [
+    {
+      "id": "DAX-04-001",
+      "title": "Complete DEFINE query with all declaration kinds, annotations, ORDER BY, and START AT",
+      "sourceKind": "Query",
+      "source": "DEFINE\n    VAR Base = 10\n    MEASURE 'Sales'[Total] = SUM('Sales'[Amount])\n        FORMAT_STRING = \"$#,0.00\"\n    COLUMN 'Sales'[Double] = 'Sales'[Amount] * 2\n        DISPLAY_FOLDER = \"Calc\"\n    TABLE 'Summary' = SUMMARIZE('Sales', 'Date'[Year])\n    FUNCTION Demo.Scale = (x : DECIMAL VAL = 1) => x * Base\n    MPARAMETER 'Region' = \"AU\"\n    ENTITY 'Sales' = { (1) }\nEVALUATE\n    SUMMARIZECOLUMNS('Date'[Year], \"Total\", [Total])\nORDER BY 'Date'[Year] DESC\nSTART AT 2025",
+      "expectedValid": true,
+      "expectedRootKind": "QueryCompilationUnit",
+      "expectedDeclaredVariables": ["Base"],
+      "expectedFunctions": ["SUM", "SUMMARIZE", "SUMMARIZECOLUMNS"]
+    },
+    {
+      "id": "DAX-04-002",
+      "title": "WITH VISUAL SHAPE query with AXIS, GROUP, TOTAL, ORDER BY, BLANKS, and DENSIFY",
+      "sourceKind": "Query",
+      "source": "DEFINE\n    MEASURE 'Sales'[Total] = SUM('Sales'[Amount])\nWITH VISUAL SHAPE\n    AXIS ROWS\n        GROUP 'Date'[Year]\n        TOTAL 'Date'[Year]\n        ORDER BY 'Date'[Year] ASC\n        BLANKS FIRST\n    DENSIFY \"IsTotal\"\nEVALUATE\n    SUMMARIZECOLUMNS('Date'[Year], \"Total\", [Total])",
+      "expectedValid": true,
+      "expectedRootKind": "QueryCompilationUnit"
+    },
+    {
+      "id": "DAX-04-003",
+      "title": "INFO.VIEW and INFO.USERDEFINEDFUNCTIONS DMV queries",
+      "sourceKind": "Query",
+      "source": "EVALUATE FILTER(INFO.VIEW.MEASURES(), [IsHidden] = FALSE())\nEVALUATE INFO.USERDEFINEDFUNCTIONS()",
+      "expectedValid": true,
+      "expectedFunctions": ["FILTER", "INFO.VIEW.MEASURES", "FALSE", "INFO.USERDEFINEDFUNCTIONS"]
+    },
+    {
+      "id": "DAX-04-004",
+      "title": "Unqualified DEFINE MEASURE target reports DAXP1207",
+      "sourceKind": "Query",
+      "source": "DEFINE MEASURE bad = 1 EVALUATE { 1 }",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1207"],
+      "notes": "Verified in Power BI Desktop (#11 / PR #12)."
+    },
+    {
+      "id": "DAX-04-005",
+      "title": "Bracketed DEFINE COLUMN target without table qualifier reports DAXP1207",
+      "sourceKind": "Query",
+      "source": "DEFINE COLUMN [bad] = 1 EVALUATE { 1 }",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1207"]
+    },
+    {
+      "id": "DAX-04-006",
+      "title": "Bracketed DEFINE TABLE target reports DAXP1208",
+      "sourceKind": "Query",
+      "source": "DEFINE TABLE [bad] = { 1 } EVALUATE { 1 }",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1208"]
+    },
+    {
+      "id": "DAX-04-007",
+      "title": "Quoted DEFINE FUNCTION target reports DAXP1209",
+      "sourceKind": "Query",
+      "source": "DEFINE FUNCTION 'bad' = () => 1 EVALUATE { 1 }",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1209"]
+    },
+    {
+      "id": "DAX-04-008",
+      "title": "Standalone formula definition allows unqualified target name",
+      "sourceKind": "FormulaDefinition",
+      "source": "MEASURE [Total] = SUM('Sales'[Amount])",
+      "expectedValid": true,
+      "expectedRootKind": "FormulaDefinitionCompilationUnit",
+      "expectedFunctions": ["SUM"],
+      "expectedQualifiedReferences": ["Sales[Amount]"],
+      "expectedUnqualifiedReferences": []
+    }
+  ]
+}

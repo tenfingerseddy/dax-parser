@@ -1,0 +1,92 @@
+{
+  "suiteVersion": "1.0",
+  "category": "analysis-and-refactoring",
+  "description": "Lexical scope binding, shadowing, unused variables, and verified comment-preserving safe renames.",
+  "cases": [
+    {
+      "id": "DAX-07-001",
+      "title": "Sequential VAR shadowing keeps outer and inner bindings distinct on rename",
+      "sourceKind": "Expression",
+      "source": "VAR x /* outer */ = 10 RETURN (VAR x = x + 1 RETURN x) + x",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["x", "x"],
+      "expectedUnusedVariables": [],
+      "expectedShadowedSymbols": ["x"],
+      "renameCheck": {
+        "kind": "LocalSymbol",
+        "offset": 4,
+        "newName": "outerVal",
+        "expectedVerified": true,
+        "expectedUpdatedText": "VAR outerVal /* outer */ = 10 RETURN (VAR x = outerVal + 1 RETURN x) + outerVal"
+      }
+    },
+    {
+      "id": "DAX-07-002",
+      "title": "Unused local VAR is detected cleanly",
+      "sourceKind": "Expression",
+      "source": "VAR dead = 1 VAR live = 2 RETURN live * 3",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["dead", "live"],
+      "expectedUnusedVariables": ["dead"],
+      "expectedShadowedSymbols": []
+    },
+    {
+      "id": "DAX-07-003",
+      "title": "RenameTable auto-quotes apostrophes and leaves local VAR of same name untouched",
+      "sourceKind": "Expression",
+      "source": "VAR Sales = 1 RETURN SUM('Sales'[Amount]) + Sales",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["Sales"],
+      "renameCheck": {
+        "kind": "Table",
+        "oldName": "Sales",
+        "newName": "Fact O'Brien",
+        "expectedVerified": true,
+        "expectedUpdatedText": "VAR Sales = 1 RETURN SUM('Fact O''Brien'[Amount]) + Sales"
+      }
+    },
+    {
+      "id": "DAX-07-004",
+      "title": "RenameQualifiedObject preserves column variation suffix and escapes closing brackets",
+      "sourceKind": "Expression",
+      "source": "TOTALYTD([Sales], 'Fact'[OrderDate].[Date])",
+      "expectedValid": true,
+      "renameCheck": {
+        "kind": "QualifiedObject",
+        "tableName": "Fact",
+        "oldName": "OrderDate",
+        "newName": "Order [Date]",
+        "expectedVerified": true,
+        "expectedUpdatedText": "TOTALYTD([Sales], 'Fact'[Order [Date]]].[Date])"
+      }
+    },
+    {
+      "id": "DAX-07-005",
+      "title": "RenameUnqualifiedReference ignores qualified columns and variation suffixes",
+      "sourceKind": "Expression",
+      "source": "DIVIDE([Total], 'Sales'[Total]) + 'Fact'[OrderDate].[Total]",
+      "expectedValid": true,
+      "renameCheck": {
+        "kind": "UnqualifiedReference",
+        "oldName": "Total",
+        "newName": "Net Total",
+        "expectedVerified": true,
+        "expectedUpdatedText": "DIVIDE([Net Total], 'Sales'[Total]) + 'Fact'[OrderDate].[Total]"
+      }
+    },
+    {
+      "id": "DAX-07-006",
+      "title": "RenameLocalSymbol rejects variable capture by inner scope",
+      "sourceKind": "Expression",
+      "source": "VAR a = 1 RETURN (VAR b = 2 RETURN a + b)",
+      "expectedValid": true,
+      "renameCheck": {
+        "kind": "LocalSymbol",
+        "offset": 4,
+        "newName": "b",
+        "expectedVerified": false,
+        "expectedUpdatedText": "VAR a = 1 RETURN (VAR b = 2 RETURN a + b)"
+      }
+    }
+  ]
+}

@@ -1,0 +1,54 @@
+{
+  "suiteVersion": "1.0",
+  "category": "comments-trivia-and-recovery",
+  "description": "Lossless trivia preservation (all four comment styles, Unicode whitespace/newlines) and error recovery without dropping characters.",
+  "cases": [
+    {
+      "id": "DAX-06-001",
+      "title": "All four DAX comment styles preserved losslessly",
+      "sourceKind": "Expression",
+      "source": "// slash comment\n-- dash comment\n/// doc comment\nVAR x = /* inline block */ 1\nRETURN\n    x + 2 // trailing",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["x"]
+    },
+    {
+      "id": "DAX-06-002",
+      "title": "Unicode whitespace and line separators round-trip cleanly",
+      "sourceKind": "Expression",
+      "source": "VAR\u00A0x\u2003=\u30001\u2028RETURN\u0085x + TRUE()",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["x"],
+      "expectedFunctions": ["TRUE"]
+    },
+    {
+      "id": "DAX-06-003",
+      "title": "Missing closing parenthesis recovers losslessly",
+      "sourceKind": "Expression",
+      "source": "SUM('Sales'[Amount]",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1002"]
+    },
+    {
+      "id": "DAX-06-004",
+      "title": "Unterminated block comment recovers losslessly",
+      "sourceKind": "Expression",
+      "source": "1 + /* unterminated comment",
+      "expectedValid": false
+    },
+    {
+      "id": "DAX-06-005",
+      "title": "Unterminated string literal recovers losslessly",
+      "sourceKind": "Expression",
+      "source": "IF(TRUE(), \"unterminated",
+      "expectedValid": false
+    },
+    {
+      "id": "DAX-06-006",
+      "title": "Query with missing EVALUATE statement reports DAXP1200 and round-trips",
+      "sourceKind": "Query",
+      "source": "DEFINE MEASURE 'Sales'[M] = 1",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1200"]
+    }
+  ]
+}

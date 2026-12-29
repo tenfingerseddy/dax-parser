@@ -211,7 +211,8 @@ if ! grep -q 'Lossless round-trip: True' "$QS_LOG"; then
   exit 1
 fi
 
-# 6. Round-trip + throughput micro-benchmarks (12,000 parses + 6,000 offline formats).
+# 6. Validate language-neutral conformance suite + run throughput micro-benchmarks.
+CONF_JSON="$(python3 conformance/validate.py)"
 BENCH_JSON="$(DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
   "$DOTNET10" run --project samples/Quickstart/Quickstart.csproj -c Release --no-build -- --bench)"
 FMT_BENCH_JSON="$(DOTNET_ROOT="$DOTNET10_DIR" PATH="$DOTNET10_DIR:$PATH" \
@@ -222,10 +223,10 @@ SRC_FILES="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -pat
 SRC_LOC="$(find src/Semanticus.Dax -name '*.cs' -not -path '*/bin/*' -not -path '*/obj/*' -exec cat {} + | wc -l | tr -d ' ')"
 
 # Emit concise JSON summary.
-python3 - "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$ANA_TEST10_LOG" "$ANA_TEST8_LOG" "$NET8_TESTED" "$BENCH_JSON" "$FMT_BENCH_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
+python3 - "$TEST10_LOG" "$TEST8_LOG" "$FMT_TEST10_LOG" "$FMT_TEST8_LOG" "$ANA_TEST10_LOG" "$ANA_TEST8_LOG" "$NET8_TESTED" "$BENCH_JSON" "$FMT_BENCH_JSON" "$CONF_JSON" "$WARNINGS" "$ZERO_DEPS" "$QS_S" "$TEST_S" "$SRC_FILES" "$SRC_LOC" <<'PY'
 import json, re, sys
 
-test10_path, test8_path, fmt10_path, fmt8_path, ana10_path, ana8_path, net8_tested, bench_raw, fmt_bench_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
+test10_path, test8_path, fmt10_path, fmt8_path, ana10_path, ana8_path, net8_tested, bench_raw, fmt_bench_raw, conf_raw, warnings, zero_deps, qs_s, test_s, src_files, src_loc = sys.argv[1:]
 
 def parse_counts(path):
     text = open(path, "r", encoding="utf-8", errors="replace").read()
@@ -265,6 +266,11 @@ if not fmt_bench.get("idempotent_ok"):
     sys.stderr.write("eval: FAIL - formatter benchmark idempotent_ok is false\n")
     sys.exit(1)
 
+conf = json.loads(conf_raw)
+if conf.get("status") != "pass":
+    sys.stderr.write("eval: FAIL - conformance corpus validation failed\n")
+    sys.exit(1)
+
 summary = {
     "status": "pass",
     "targets": targets,
@@ -275,6 +281,7 @@ summary = {
     "zero_deps": zero_deps == "true",
     "nupkg_ok": True,
     "roundtrip_ok": True,
+    "conformance_cases": int(conf["totalCases"]),
     "parses_per_sec": int(bench["parses_per_sec"]),
     "avg_us": float(bench["avg_us"]),
     "alloc_bytes_per_parse": int(bench["alloc_bytes_per_parse"]),

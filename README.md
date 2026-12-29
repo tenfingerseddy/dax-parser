@@ -189,6 +189,10 @@ var ctx = DaxEditorContext.AtOffset(tree, offset: 48); // InScopeSymbols, Enclos
 var explanations = DaxDiagnosticExplainer.ExplainAll(DaxSyntaxTree.ParseQuery("DEFINE MEASURE bad = 1 EVALUATE { 1 }"));
 ```
 
+## Open DAX conformance suite (`conformance/v1`)
+
+The repo includes a language-neutral, MIT-licensed JSON fixture corpus under [conformance/v1](conformance/README.md) with a formal JSON Schema ([conformance/schema.json](conformance/schema.json)) and zero-dependency validator (`python3 conformance/validate.py`). It covers operator precedence, quoting and escapes, column variation suffixes, operand `VAR` blocks, query `DEFINE` rules, `WITH VISUAL SHAPE`, GA UDFs, Visual Calculations, Window functions, lossless error recovery, formatting idempotency, and lexical scope/rename checks so C#, Rust (`DaxParse-RS`), TypeScript, and Python tools can share one open DAX test contract.
+
 ## Call from Python or Fabric Spark via Native AOT
 
 Compile the standalone sample in [samples/NativeAotFfi](samples/NativeAotFfi/README.md) into a native shared library (`.so`, `.dylib`, or `.dll`) and call it from Python with `ctypes` and no .NET runtime required:

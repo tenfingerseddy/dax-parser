@@ -1,0 +1,69 @@
+{
+  "suiteVersion": "1.0",
+  "category": "variables-and-scoping",
+  "description": "VAR/RETURN blocks, operand VAR blocks verified in Power BI Desktop, nested shadowing, and variable declaration errors.",
+  "cases": [
+    {
+      "id": "DAX-03-001",
+      "title": "Standard multi-VAR expression",
+      "sourceKind": "Expression",
+      "source": "VAR CurrentSales = SUM('Sales'[Amount]) VAR PriorSales = CALCULATE([Sales], SAMEPERIODLASTYEAR('Date'[Date])) RETURN DIVIDE(CurrentSales - PriorSales, PriorSales)",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["CurrentSales", "PriorSales"],
+      "expectedFunctions": ["SUM", "CALCULATE", "SAMEPERIODLASTYEAR", "DIVIDE"],
+      "expectedQualifiedReferences": ["Sales[Amount]", "Date[Date]"],
+      "expectedUnqualifiedReferences": ["Sales"]
+    },
+    {
+      "id": "DAX-03-002",
+      "title": "VAR block in binary operand position",
+      "sourceKind": "Expression",
+      "source": "3 * VAR x = 4 RETURN x + 1",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["x"],
+      "notes": "Verified in Power BI Desktop: evaluates to 15 (RETURN owns full x + 1)."
+    },
+    {
+      "id": "DAX-03-003",
+      "title": "Nested operand VAR block inside outer RETURN",
+      "sourceKind": "Expression",
+      "source": "VAR v = 3 RETURN v + VAR x = 4 RETURN x",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["v", "x"],
+      "notes": "Verified in Power BI Desktop: evaluates to 7 (#9 / PR #10)."
+    },
+    {
+      "id": "DAX-03-004",
+      "title": "VAR block after unary minus and NOT",
+      "sourceKind": "Expression",
+      "source": "IF(NOT VAR flag = FALSE() RETURN flag, -VAR n = 5 RETURN n + 1, 0)",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["flag", "n"],
+      "expectedFunctions": ["IF", "FALSE"]
+    },
+    {
+      "id": "DAX-03-005",
+      "title": "VAR block on right side of IN membership",
+      "sourceKind": "Expression",
+      "source": "2 IN VAR allowed = { 1, 2, 3 } RETURN allowed",
+      "expectedValid": true,
+      "expectedDeclaredVariables": ["allowed"]
+    },
+    {
+      "id": "DAX-03-006",
+      "title": "Missing RETURN after VAR reports DAXP1080",
+      "sourceKind": "Expression",
+      "source": "VAR x = 1",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1080"]
+    },
+    {
+      "id": "DAX-03-007",
+      "title": "Delimited VAR name reports DAXP1083",
+      "sourceKind": "Expression",
+      "source": "VAR [bad] = 1 RETURN 1",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1083"]
+    }
+  ]
+}

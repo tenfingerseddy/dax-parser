@@ -1,0 +1,96 @@
+{
+  "suiteVersion": "1.0",
+  "category": "expressions-and-precedence",
+  "description": "Core DAX expression grammar, operator precedence ladder, literals, table/row constructors, omitted arguments, and external parameters.",
+  "cases": [
+    {
+      "id": "DAX-01-001",
+      "title": "Basic arithmetic precedence",
+      "sourceKind": "Expression",
+      "source": "1 + 2 * 3 - 4 / 2",
+      "expectedValid": true,
+      "expectedRootKind": "ExpressionCompilationUnit"
+    },
+    {
+      "id": "DAX-01-002",
+      "title": "Right-associative exponentiation with unary minus",
+      "sourceKind": "Expression",
+      "source": "2 ^ 3 ^ 2 + -5",
+      "expectedValid": true,
+      "expectedRootKind": "ExpressionCompilationUnit"
+    },
+    {
+      "id": "DAX-01-003",
+      "title": "Logical operators, NOT, comparisons, and string concatenation",
+      "sourceKind": "Expression",
+      "source": "NOT ISBLANK([Sales]) && 'Date'[Year] >= 2025 || \"A\" & \"B\" == \"AB\"",
+      "expectedValid": true,
+      "expectedFunctions": ["ISBLANK"],
+      "expectedQualifiedReferences": ["Date[Year]"],
+      "expectedUnqualifiedReferences": ["Sales"]
+    },
+    {
+      "id": "DAX-01-004",
+      "title": "IN membership with table constructor and row tuples",
+      "sourceKind": "Expression",
+      "source": "('Date'[Year], 'Product'[Category]) IN { (2025, \"Bikes\"), (2026, \"Accessories\") }",
+      "expectedValid": true,
+      "expectedQualifiedReferences": ["Date[Year]", "Product[Category]"]
+    },
+    {
+      "id": "DAX-01-005",
+      "title": "Literals: scientific, decimal, date, and escaped double quotes",
+      "sourceKind": "Expression",
+      "source": "IF('Date'[Date] >= dt\"2026-01-01\", 1.25e3 + 0.5, \"Say \"\"Hello\"\"\")",
+      "expectedValid": true,
+      "expectedFunctions": ["IF"],
+      "expectedQualifiedReferences": ["Date[Date]"]
+    },
+    {
+      "id": "DAX-01-006",
+      "title": "Omitted arguments in function calls",
+      "sourceKind": "Expression",
+      "source": "F(1, , 3) + G(1,)",
+      "expectedValid": true,
+      "expectedFunctions": ["F", "G"]
+    },
+    {
+      "id": "DAX-01-007",
+      "title": "External parameters including contiguous @Group and @Total",
+      "sourceKind": "Expression",
+      "source": "CALCULATE([Sales], 'Region'[Code] = @RegionParam, 'Date'[Year] = @Group + @Total)",
+      "expectedValid": true,
+      "expectedFunctions": ["CALCULATE"],
+      "expectedQualifiedReferences": ["Region[Code]", "Date[Year]"],
+      "expectedUnqualifiedReferences": ["Sales"],
+      "notes": "Verified against Analysis Services / Power BI Desktop (@savoy9 PR #6)."
+    },
+    {
+      "id": "DAX-01-008",
+      "title": "Leading equals allowed when explicitly enabled",
+      "sourceKind": "Expression",
+      "source": "= SUM('Sales'[Amount])",
+      "allowLeadingEquals": true,
+      "expectedValid": true,
+      "expectedFunctions": ["SUM"],
+      "expectedQualifiedReferences": ["Sales[Amount]"]
+    },
+    {
+      "id": "DAX-01-009",
+      "title": "Leading equals rejected when disabled",
+      "sourceKind": "Expression",
+      "source": "= SUM('Sales'[Amount])",
+      "allowLeadingEquals": false,
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1020"]
+    },
+    {
+      "id": "DAX-01-010",
+      "title": "Empty table constructor is valid",
+      "sourceKind": "Expression",
+      "source": "COUNTROWS({})",
+      "expectedValid": true,
+      "expectedFunctions": ["COUNTROWS"]
+    }
+  ]
+}

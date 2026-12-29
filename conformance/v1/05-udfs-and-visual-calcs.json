@@ -1,0 +1,70 @@
+{
+  "suiteVersion": "1.0",
+  "category": "udfs-and-visual-calcs",
+  "description": "GA DAX User-Defined Functions, Visual Calculations, modern Fabric Window functions, and weekly time intelligence.",
+  "cases": [
+    {
+      "id": "DAX-05-001",
+      "title": "GA UDF body with doc comment, type hints, passing modes, and default parameter",
+      "sourceKind": "UdfBody",
+      "source": "/// Computes net margin.\n/// @param {DECIMAL} sales - Gross sales.\n/// @returns Margin ratio.\n(sales : DECIMAL VAL, cost : DECIMAL VAL = 0) => VAR m = sales - cost RETURN DIVIDE(m, sales, BLANK())",
+      "expectedValid": true,
+      "expectedRootKind": "UdfBodyCompilationUnit",
+      "expectedDeclaredVariables": ["m"],
+      "expectedFunctions": ["DIVIDE", "BLANK"]
+    },
+    {
+      "id": "DAX-05-002",
+      "title": "GA UDF ref parameter hints (CALENDARREF, COLUMNREF, MEASUREREF, TABLEREF, ANYREF)",
+      "sourceKind": "UdfBody",
+      "source": "(cal : CALENDARREF, col : COLUMNREF, m : MEASUREREF, tbl : TABLEREF, anyRef : ANYREF) => CALCULATE(m, TABLEOF(col), TOTALWTD(m, cal))",
+      "expectedValid": true,
+      "expectedRootKind": "UdfBodyCompilationUnit",
+      "expectedFunctions": ["CALCULATE", "TABLEOF", "TOTALWTD"]
+    },
+    {
+      "id": "DAX-05-003",
+      "title": "Unrecognized UDF parameter hint reports DAXP1063",
+      "sourceKind": "UdfBody",
+      "source": "(x : BOGUSTYPE) => x",
+      "expectedValid": false,
+      "expectedDiagnosticCodes": ["DAXP1063"]
+    },
+    {
+      "id": "DAX-05-004",
+      "title": "GA Visual Calculation with RUNNINGSUM, ROWS, and RESET",
+      "sourceKind": "VisualCalculation",
+      "source": "= RUNNINGSUM([Sales], ROWS, RESET = HIGHESTPARENT)",
+      "expectedValid": true,
+      "expectedRootKind": "VisualCalculationCompilationUnit",
+      "expectedFunctions": ["RUNNINGSUM"],
+      "expectedUnqualifiedReferences": ["Sales"]
+    },
+    {
+      "id": "DAX-05-005",
+      "title": "GA Visual Calculation with ISATLEVEL and COLLAPSE",
+      "sourceKind": "VisualCalculation",
+      "source": "= IF(ISATLEVEL([Year]), [Sales], DIVIDE([Sales], COLLAPSE([Sales], ROWS)))",
+      "expectedValid": true,
+      "expectedRootKind": "VisualCalculationCompilationUnit",
+      "expectedFunctions": ["IF", "ISATLEVEL", "DIVIDE", "COLLAPSE"]
+    },
+    {
+      "id": "DAX-05-006",
+      "title": "Modern Fabric Window function with ORDERBY, PARTITIONBY, and MATCHBY",
+      "sourceKind": "Expression",
+      "source": "WINDOW(-2, REL, 0, REL, SUMMARIZE(ALLSELECTED('Sales'), 'Date'[Year], 'Date'[Month]), ORDERBY('Date'[Year], ASC, 'Date'[Month], ASC), KEEP, PARTITIONBY('Date'[Year]), MATCHBY('Date'[Month]))",
+      "expectedValid": true,
+      "expectedFunctions": ["WINDOW", "SUMMARIZE", "ALLSELECTED", "ORDERBY", "PARTITIONBY", "MATCHBY"]
+    },
+    {
+      "id": "DAX-05-007",
+      "title": "Modern Fabric text search functions TEXTCONTAINS and TEXTSIMILARITY",
+      "sourceKind": "Expression",
+      "source": "IF(TEXTCONTAINS('Product'[Description], \"Carbon\"), TEXTSIMILARITY('Product'[Description], \"Carbon Frame\"), 0)",
+      "expectedValid": true,
+      "expectedFunctions": ["IF", "TEXTCONTAINS", "TEXTSIMILARITY"],
+      "expectedQualifiedReferences": ["Product[Description]", "Product[Description]"]
+    }
+  ]
+}
